@@ -149,4 +149,4 @@ jobs:
           gh release create "fork-$TAG" \
             --title "Fork build of $TAG (system voice input)" \
             --notes-file upstream-notes.md \
-            --files "$APK"
+            "$APK"
