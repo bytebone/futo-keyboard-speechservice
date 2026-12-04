@@ -55,6 +55,7 @@ jobs:
           fi
 
       - name: Clone upstream tag into ./origin (full history for 3way patch, submodules)
+        id: clone
         if: steps.skip.outputs.skip != 'true'
         run: |
           git clone --recursive --branch "${{ steps.tag.outputs.name }}" \
@@ -101,14 +102,29 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
-        run: ./setUpPropertiesCI.sh
+          CRASHREPORTING_FILE: ${{ secrets.CRASHREPORTING_FILE }}
+        run: |
+          if [ -n "$CRASHREPORTING_FILE" ]; then
+            ./setUpPropertiesCI.sh
+          else
+            # No crash-reporting secret: write keystore only and leave
+            # crashreporting.properties absent, so build.gradle disables ACRA
+            # (its fallback branch) instead of crashing on a missing acraEnabled key.
+            echo "$KEYSTORE_FILE" | base64 --decode > key.jks
+            {
+              echo "storePassword=$KEYSTORE_PASSWORD"
+              echo "keyPassword=$KEY_PASSWORD"
+              echo "keyAlias=$KEYSTORE_ALIAS"
+              echo "storeFile=key.jks"
+            } > keystore.properties
+          fi
 
       - name: Build release APK
         if: steps.skip.outputs.skip != 'true'
         working-directory: origin
         env:
           VERSION_NAME: ${{ steps.tag.outputs.name }}
-          VERSION_CODE: ${{ steps.tag.outputs.code }}
+          VERSION_CODE: ${{ steps.clone.outputs.code }}
           BRANCH_NAME: fork-${{ steps.tag.outputs.name }}
         # stable flavor = official package id (org.futo.inputmethod.latin), so the
         # fork APK replaces the official app instead of installing alongside it.
