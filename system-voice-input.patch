@@ -1,0 +1,246 @@
+diff --git a/java/res/values/strings-uix.xml b/java/res/values/strings-uix.xml
+index a515d65..07b4847 100644
+--- a/java/res/values/strings-uix.xml
++++ b/java/res/values/strings-uix.xml
+@@ -48,6 +48,8 @@
+     <string name="action_voice_input_title">Voice Input</string>
+     <!-- Same as the one above but it uses the device's default system voice input instead of the built-in -->
+     <string name="action_system_voice_input_title">Voice Input (System)</string>
++    <string name="system_voice_input_listening">Listening…</string>
++    <string name="system_voice_input_transcribing">Transcribing…</string>
+     <string name="action_voice_input_no_model_for_language_x_installed">No voice input model installed for <xliff:g name="language" example="español">%s</xliff:g>, tap to check options?</string>
+     <string name="action_voice_input_open_settings_button_to_grant_microphone_permission">Please go to Permissions, and enable Microphone permission to use voice input</string>
+ 
+diff --git a/java/src/org/futo/inputmethod/latin/uix/Settings.kt b/java/src/org/futo/inputmethod/latin/uix/Settings.kt
+index a3061d7..ddfff77 100644
+--- a/java/src/org/futo/inputmethod/latin/uix/Settings.kt
++++ b/java/src/org/futo/inputmethod/latin/uix/Settings.kt
+@@ -371,7 +371,7 @@ val THEME_KEY = SettingsKey(
+ 
+ val USE_SYSTEM_VOICE_INPUT = SettingsKey(
+     key = booleanPreferencesKey("useSystemVoiceInput"),
+-    default = false
++    default = true
+ )
+ 
+ val SYSTEM_VOICE_INPUT_PACKAGE = SettingsKey(
+diff --git a/java/src/org/futo/inputmethod/latin/uix/UixManager.kt b/java/src/org/futo/inputmethod/latin/uix/UixManager.kt
+index f1c0040..de6899c 100644
+--- a/java/src/org/futo/inputmethod/latin/uix/UixManager.kt
++++ b/java/src/org/futo/inputmethod/latin/uix/UixManager.kt
+@@ -8,8 +8,12 @@ import android.graphics.Rect
+ import android.graphics.Typeface
+ import android.net.Uri
+ import android.os.Build
++import android.os.Bundle
+ import android.os.VibrationEffect
+ import android.os.Vibrator
++import android.speech.RecognitionListener
++import android.speech.RecognizerIntent
++import android.speech.SpeechRecognizer
+ import android.util.Log
+ import android.view.KeyEvent
+ import android.view.View
+@@ -391,13 +395,136 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
+         uixManager.toggleExpandAction(to)
+     }
+ 
++    private var systemSpeechRecognizer: SpeechRecognizer? = null
++
+     override fun triggerSystemVoiceInput() {
+-        latinIME.latinIMELegacy.onCodeInput(
+-            Constants.CODE_SHORTCUT,
+-            Constants.SUGGESTION_STRIP_COORDINATE,
+-            Constants.SUGGESTION_STRIP_COORDINATE,
+-            false
++        val context = getContext()
++        Log.i("SystemVoiceInput", "triggerSystemVoiceInput called")
++
++        if (androidx.core.content.ContextCompat.checkSelfPermission(
++                context, android.Manifest.permission.RECORD_AUDIO
++            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
++        ) {
++            Log.w("SystemVoiceInput", "RECORD_AUDIO not granted, launching MicPermissionActivity")
++            context.startActivity(
++                Intent(context, org.futo.inputmethod.latin.MicPermissionActivity::class.java)
++                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++            )
++            return
++        }
++
++        // Launch Android's speech recognition (RecognitionService/SpeechRecognizer),
++        // e.g. so an external app such as android_transcribe_app can handle dictation,
++        // instead of the integrated dictate service or a separate voice IME.
++        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
++            Log.w("SystemVoiceInput", "No recognition service available, falling back to voice IME switch")
++            // No recognition service installed; fall back to switching to the voice IME.
++            latinIME.latinIMELegacy.onCodeInput(
++                Constants.CODE_SHORTCUT,
++                Constants.SUGGESTION_STRIP_COORDINATE,
++                Constants.SUGGESTION_STRIP_COORDINATE,
++                false
++            )
++            return
++        }
++        val serviceComponent = android.provider.Settings.Secure.getString(
++            context.contentResolver, "voice_recognition_service"
+         )
++        Log.i("SystemVoiceInput", "Recognition available, voice_recognition_service = $serviceComponent")
++        Log.i("SystemVoiceInput", "Creating SpeechRecognizer")
++
++        systemSpeechRecognizer?.destroy()
++        val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
++        systemSpeechRecognizer = recognizer
++
++        val inputTransaction = createInputTransaction()
++
++        val locale = getActiveLocales().firstOrNull() ?: java.util.Locale.getDefault()
++        Log.i("SystemVoiceInput", "Active locale ${locale.toLanguageTag()} (not passed to recognizer; it auto-detects)")
++        val recognizerIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
++            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
++            // Deliberately no EXTRA_LANGUAGE: let the recognition service
++            // (e.g. Offline Voice Input) auto-detect the spoken language.
++            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
++            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
++            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
++        }
++
++        recognizer.setRecognitionListener(object : RecognitionListener {
++            private fun finish() {
++                if (systemSpeechRecognizer === recognizer) {
++                    systemSpeechRecognizer = null
++                }
++                recognizer.destroy()
++                uixManager.hideSystemVoiceInputNotice()
++            }
++
++            override fun onResults(results: Bundle) {
++                val text = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
++                Log.i("SystemVoiceInput", "onResults: '$text'")
++                if (!text.isNullOrEmpty()) {
++                    getLifecycleScope().launch(Dispatchers.Main) {
++                        inputTransaction.commit(text)
++                    }
++                } else {
++                    inputTransaction.cancel()
++                }
++                finish()
++            }
++
++            override fun onPartialResults(partialResults: Bundle) {
++                val text = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
++                Log.d("SystemVoiceInput", "onPartialResults: '$text'")
++                uixManager.updateSystemVoiceInputPartial(text)
++                if (!text.isNullOrEmpty()) {
++                    getLifecycleScope().launch(Dispatchers.Main) {
++                        inputTransaction.updatePartial(text)
++                    }
++                }
++            }
++
++            override fun onError(error: Int) {
++                val name = when (error) {
++                    SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network timeout"
++                    SpeechRecognizer.ERROR_NETWORK -> "network error"
++                    SpeechRecognizer.ERROR_AUDIO -> "audio error"
++                    SpeechRecognizer.ERROR_SERVER -> "server error"
++                    SpeechRecognizer.ERROR_CLIENT -> "client error"
++                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "no speech detected"
++                    SpeechRecognizer.ERROR_NO_MATCH -> "no match"
++                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "recognizer busy"
++                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "missing permission"
++                    10 -> "language unavailable"
++                    11 -> "too many requests"
++                    12 -> "language not supported"
++                    else -> "unknown"
++                }
++                Log.e("SystemVoiceInput", "onError: $error ($name)")
++                inputTransaction.cancel()
++                getLifecycleScope().launch(Dispatchers.Main) {
++                    Toast.makeText(context, "Speech recognition error $error: $name", Toast.LENGTH_LONG).show()
++                }
++                finish()
++            }
++
++            override fun onReadyForSpeech(params: Bundle) { Log.i("SystemVoiceInput", "onReadyForSpeech") }
++            override fun onBeginningOfSpeech() { Log.i("SystemVoiceInput", "onBeginningOfSpeech") }
++            override fun onRmsChanged(rmsdB: Float) {}
++            override fun onBufferReceived(buffer: ByteArray) {}
++            override fun onEndOfSpeech() {
++                Log.i("SystemVoiceInput", "onEndOfSpeech")
++                uixManager.setSystemVoiceInputTranscribing(true)
++            }
++            override fun onEvent(eventType: Int, params: Bundle) { Log.d("SystemVoiceInput", "onEvent: $eventType") }
++        })
++
++        Log.i("SystemVoiceInput", "startListening")
++        uixManager.showSystemVoiceInputNotice(onStop = {
++            Log.i("SystemVoiceInput", "stop requested")
++            uixManager.setSystemVoiceInputTranscribing(true)
++            recognizer.stopListening()
++        })
++        recognizer.startListening(recognizerIntent)
+     }
+ 
+     override fun getThemeProvider(): DynamicThemeProvider {
+@@ -613,6 +740,60 @@ class UixManager(private val latinIME: LatinIME) {
+     private var numSuggestionsSinceNotice = 0
+     private var currentNotice: MutableState<ImportantNotice?> = mutableStateOf(null)
+ 
++    // Status shown in the action bar (above the keys) while the system
++    // speech recognizer (SpeechRecognizer/RecognitionService) is active.
++    private var systemVoiceInputPartial: MutableState<String?> = mutableStateOf(null)
++    private var systemVoiceInputTranscribing: MutableState<Boolean> = mutableStateOf(false)
++    private var systemVoiceInputNotice: ImportantNotice? = null
++
++    fun showSystemVoiceInputNotice(onStop: () -> Unit = {}) {
++        systemVoiceInputPartial.value = null
++        systemVoiceInputTranscribing.value = false
++        val notice = object : ImportantNotice {
++            @Composable
++            override fun getText(): String {
++                if (systemVoiceInputTranscribing.value) {
++                    return latinIME.getString(R.string.system_voice_input_transcribing)
++                }
++                val partial = systemVoiceInputPartial.value
++                val base = latinIME.getString(R.string.system_voice_input_listening)
++                return if (partial.isNullOrEmpty()) base else "$base $partial"
++            }
++
++            override fun onDismiss(context: Context, auto: Boolean) {
++                // Manual dismiss (the stop button) stops the recognizer and keeps
++                // the notice up (shows "Transcribing…" until results arrive and
++                // finish() hides it). Auto-dismiss only hides the notice.
++                if (!auto) {
++                    onStop()
++                } else {
++                    hideSystemVoiceInputNotice()
++                }
++            }
++
++            override fun onOpen(context: Context) {}
++        }
++        systemVoiceInputNotice = notice
++        currentNotice.value = notice
++    }
++
++    fun updateSystemVoiceInputPartial(text: String?) {
++        systemVoiceInputPartial.value = text
++    }
++
++    fun setSystemVoiceInputTranscribing(transcribing: Boolean) {
++        systemVoiceInputTranscribing.value = transcribing
++    }
++
++    fun hideSystemVoiceInputNotice() {
++        systemVoiceInputPartial.value = null
++        systemVoiceInputTranscribing.value = false
++        if (currentNotice.value === systemVoiceInputNotice) {
++            currentNotice.value = null
++        }
++        systemVoiceInputNotice = null
++    }
++
+     private var inlineStuffHiddenByTyping = mutableStateOf(false)
+ 
+     private var isActionsExpanded = mutableStateOf(false)
