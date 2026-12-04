@@ -41,7 +41,21 @@ jobs:
           echo "name=$TAG" >> "$GITHUB_OUTPUT"
           echo "Building upstream tag: $TAG"
 
+      - name: Skip if this tag was already built
+        id: skip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          if gh release view "fork-$TAG" >/dev/null 2>&1; then
+            echo "Release fork-$TAG already exists on this repo, nothing new upstream. Skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No release for $TAG yet, building."
+          fi
+
       - name: Clone upstream tag into ./origin (full history for 3way patch, submodules)
+        if: steps.skip.outputs.skip != 'true'
         run: |
           git clone --recursive --branch "${{ steps.tag.outputs.name }}" \
             https://github.com/futo-org/android-keyboard.git origin
@@ -49,6 +63,7 @@ jobs:
           echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Apply fork patch(es)
+        if: steps.skip.outputs.skip != 'true'
         run: |
           cd origin
           for patch in ../fork/*.patch; do
@@ -58,12 +73,14 @@ jobs:
           done
 
       - name: Set up JDK 21
+        if: steps.skip.outputs.skip != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Android SDK
+        if: steps.skip.outputs.skip != 'true'
         # ubuntu-latest runners ship the Android SDK + cmdline-tools at
         # $ANDROID_SDK_ROOT; install the components the build needs
         # (same versions as upstream's .ci/Dockerfile).
@@ -76,8 +93,10 @@ jobs:
             "ndk;28.2.13676358"
 
       - name: Write signing config from secrets
+        if: steps.skip.outputs.skip != 'true'
         working-directory: origin
         env:
+          # script expects KEYSTORE_ALIAS; accept KEYSTORE_ALIAS or KEY_ALIAS
           KEYSTORE_FILE: ${{ secrets.KEYSTORE_FILE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -85,6 +104,7 @@ jobs:
         run: ./setUpPropertiesCI.sh
 
       - name: Build release APK
+        if: steps.skip.outputs.skip != 'true'
         working-directory: origin
         env:
           VERSION_NAME: ${{ steps.tag.outputs.name }}
@@ -95,6 +115,7 @@ jobs:
         run: ./gradlew --no-daemon assembleStableRelease
 
       - name: Fetch upstream release notes
+        if: steps.skip.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.name }}
@@ -103,6 +124,7 @@ jobs:
             || echo "(no upstream release for $TAG)" > upstream-notes.md
 
       - name: Publish release on bot repo with APK + upstream notes
+        if: steps.skip.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.name }}
