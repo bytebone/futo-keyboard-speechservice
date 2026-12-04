@@ -66,7 +66,7 @@ jobs:
         if: steps.skip.outputs.skip != 'true'
         run: |
           cd origin
-          for patch in ../fork/*.patch; do
+          for patch in ../patches/*.patch; do
             echo "Applying $patch"
             # --3way merges if plain apply hits context drift on upstream changes
             git apply --3way "$patch" || git apply "$patch"
