@@ -1,0 +1,56 @@
+# Test-build image for the FUTO Keyboard fork. Mirrors the toolchain used by
+# .github/workflows/fork-release.yml (JDK 21, Android SDK 35, build-tools
+# 35.0.0, NDK 28.2.13676358) and upstream's origin/.ci/Dockerfile.
+#
+# Per AGENTS.md: all builds happen in containers like this one; no build
+# dependencies are installed on the host. Test builds use the unstable chain;
+# production builds only run via the GitHub Action.
+#
+# Build:  podman build -t futo-fork-test -f container/Containerfile container
+# Run:    see container/compose.yaml or the podman command in the README note below.
+
+FROM gradle:8.14.3-jdk21
+
+USER root
+
+ENV ANDROID_HOME="/opt/android-sdk" \
+    ANDROID_SDK_ROOT="/opt/android-sdk" \
+    ANDROID_VERSION="35" \
+    ANDROID_BUILD_TOOLS_VERSION="35.0.0" \
+    NDK_VERSION="28.2.13676358" \
+    CLI_URL="https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip" \
+    PATH="/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:${PATH}"
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       git curl unzip ca-certificates build-essential file python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Android cmdline-tools + the exact SDK components the GitHub Action installs.
+# Unzip creates cmdline-tools/; normalize to cmdline-tools/latest so
+# sdkmanager lives at the expected path (same layout as upstream's .ci image).
+RUN mkdir -p "$ANDROID_HOME" \
+    && cd "$ANDROID_HOME" \
+    && curl -fsSLo cli.zip "$CLI_URL" \
+    && unzip -q cli.zip \
+    && rm cli.zip \
+    && mv cmdline-tools latest \
+    && mkdir cmdline-tools \
+    && mv latest cmdline-tools \
+    && yes | sdkmanager --licenses \
+    && sdkmanager --update \
+    && sdkmanager --install "platform-tools" \
+    && sdkmanager --install "platforms;android-${ANDROID_VERSION}" \
+    && sdkmanager --install "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" \
+    && sdkmanager --install "ndk;${NDK_VERSION}"
+
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+# /build   : scratch space; the upstream clone happens here so the host's
+#            gitignored origin/ checkout is never touched
+# /repo    : the bot repo, mounted read-only (patches are read from here)
+# /out     : build artifacts (APK) are copied here
+WORKDIR /build
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

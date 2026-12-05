@@ -1,0 +1,21 @@
+# One-command test build of the fork inside Podman, replicating the GitHub
+# Action steps but with the unstable debug chain (see AGENTS.md).
+#
+# Usage:
+#   cd container
+#   podman compose up --build            # builds image + runs a test build (default branch)
+#   UPSTREAM_TAG=v1.2.3 podman compose up --build   # build a specific upstream tag
+#
+# The APK lands in ../out/. The host's origin/ checkout is not touched; the
+# upstream clone happens inside the container at /build/origin.
+services:
+  test-build:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: futo-builder:latest
+    environment:
+      UPSTREAM_TAG: ${UPSTREAM_TAG:-}
+    volumes:
+      - ../patches:/repo/patches:ro
+      - ../builds:/out

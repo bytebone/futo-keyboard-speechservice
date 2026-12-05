@@ -1,2 +1,5 @@
 # Local upstream checkout — kept on disk but never committed
-/origin/
+origin/
+
+# build outputs
+builds/
