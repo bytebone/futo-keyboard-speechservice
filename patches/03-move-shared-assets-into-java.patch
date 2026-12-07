@@ -1,0 +1,61 @@
+diff --git a/voiceinput-shared/src/main/res/raw/cancel.wav b/java/res/raw/voice_cancel.wav
+similarity index 100%
+rename from voiceinput-shared/src/main/res/raw/cancel.wav
+rename to java/res/raw/voice_cancel.wav
+diff --git a/voiceinput-shared/src/main/res/raw/start.wav b/java/res/raw/voice_start.wav
+similarity index 100%
+rename from voiceinput-shared/src/main/res/raw/start.wav
+rename to java/res/raw/voice_start.wav
+diff --git a/voiceinput-shared/src/main/java/org/futo/voiceinput/shared/SoundPlayer.kt b/java/src/org/futo/inputmethod/latin/uix/utils/SoundPlayer.kt
+similarity index 81%
+rename from voiceinput-shared/src/main/java/org/futo/voiceinput/shared/SoundPlayer.kt
+rename to java/src/org/futo/inputmethod/latin/uix/utils/SoundPlayer.kt
+index 56a9bf0..9c48e07 100644
+--- a/voiceinput-shared/src/main/java/org/futo/voiceinput/shared/SoundPlayer.kt
++++ b/java/src/org/futo/inputmethod/latin/uix/utils/SoundPlayer.kt
+@@ -1,10 +1,11 @@
+-package org.futo.voiceinput.shared
++package org.futo.inputmethod.latin.uix.utils
+ 
+ import android.content.Context
+ import android.media.AudioAttributes
+ import android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION
+ import android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION
+ import android.media.SoundPool
++import org.futo.inputmethod.latin.R
+ import java.io.Closeable
+ 
+ // soundPool.play returns 0 on failure
+@@ -13,9 +14,14 @@ private const val SoundPoolPlayFailure = 0
+ // status in OnLoadCompleteListener is 0 when successful
+ private const val LoadStatusSuccess = 0
+ 
++/**
++ * Plays the short start/cancel indication sounds for system voice input.
++ * The wav files were originally bundled with the built-in voice input module.
++ */
+ class SoundPlayer(
+     private val context: Context
+ ): Closeable {
++
+     private val soundPool: SoundPool = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(
+         AudioAttributes.Builder().setUsage(USAGE_ASSISTANCE_SONIFICATION)
+             .setContentType(CONTENT_TYPE_SONIFICATION).build()
+@@ -25,8 +31,8 @@ class SoundPlayer(
+     private var cancelSound: Int = -1
+ 
+     init {
+-        startSound = soundPool.load(this.context, R.raw.start, 0)
+-        cancelSound = soundPool.load(this.context, R.raw.cancel, 0)
++        startSound = soundPool.load(this.context, R.raw.voice_start, 0)
++        cancelSound = soundPool.load(this.context, R.raw.voice_cancel, 0)
+     }
+ 
+     override fun close() {
+@@ -59,4 +65,4 @@ class SoundPlayer(
+     fun playCancelSound() {
+         playSoundOrLoad(cancelSound)
+     }
+-}
+\ No newline at end of file
++}

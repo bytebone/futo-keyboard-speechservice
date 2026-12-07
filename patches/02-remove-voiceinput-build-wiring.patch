@@ -1,0 +1,39 @@
+diff --git a/.gitmodules b/.gitmodules
+index ef9b2ce..6b086da 100644
+--- a/.gitmodules
++++ b/.gitmodules
+@@ -1,9 +1,6 @@
+ [submodule "libs"]
+ 	path = libs
+ 	url = https://gitlab.futo.org/keyboard/android-libs.git
+-[submodule "voiceinput-shared/src/main/ml"]
+-	path = voiceinput-shared/src/main/ml
+-	url = https://gitlab.futo.org/keyboard/voice-input-models.git
+ [submodule "java/assets/layouts"]
+ 	path = java/assets/layouts
+ 	url = https://github.com/futo-org/futo-keyboard-layouts.git
+diff --git a/build.gradle b/build.gradle
+index b569e2d..7589b8e 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -441,8 +441,6 @@ dependencies {
+     //implementation "androidx.work:work-runtime-ktx:$work_version"
+     //implementation "androidx.work:work-runtime:$work_version"
+ 
+-    implementation project(":voiceinput-shared")
+-
+     implementation "com.charleskorn.kaml:kaml:0.61.0"
+ 
+     // For MOZC
+diff --git a/settings.gradle b/settings.gradle
+index 5b024ad..d6ce820 100644
+--- a/settings.gradle
++++ b/settings.gradle
+@@ -15,5 +15,4 @@ dependencyResolutionManagement {
+             dirs 'libs'
+         }
+     }
+-}
+-include ':voiceinput-shared'
++}
+\ No newline at end of file

@@ -3,7 +3,7 @@
 ## Layout
 
 - `.github/workflows/fork-release.yml` — the only tracked automation: clones an upstream FUTO Keyboard tag into `./origin`, applies `patches/*.patch`, builds a signed stable-release APK, and publishes it as a `fork-<tag>` GitHub release on this repo.
-- `patches/` — fork patches applied on top of upstream (currently `system-voice-input.patch`).
+- `patches/` — fork patches applied on top of upstream in filename order: `01-system-speech-recognizer.patch` adds voice input via Android's system SpeechRecognizer, `02`–`05` remove the built-in voice input (build wiring, shared-asset moves, module/native/tool deletions, java source cleanup). The numeric prefixes are load-bearing: `01` must stay first because the later patches' hunks are based on its output. To change fork behavior, edit the files in `origin/`, then regenerate the matching patch there with `git diff` (split into per-concern files as above) and replace it under `patches/`.
 - `origin/` — local checkout of upstream `futo-org/android-keyboard`. Gitignored; kept on disk only, never committed.
 
 ## Rules
