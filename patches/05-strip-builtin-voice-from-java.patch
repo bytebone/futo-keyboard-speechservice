@@ -1,29 +1,8 @@
 diff --git a/java/AndroidManifest.xml b/java/AndroidManifest.xml
-index db1ed1a..21593c6 100644
+index f6fc23d..7c9b385 100644
 --- a/java/AndroidManifest.xml
 +++ b/java/AndroidManifest.xml
-@@ -86,20 +86,6 @@
-         </activity>
- 
- 
--        <activity android:name=".uix.settings.VoiceInputSwitchActivity"
--            android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
--            android:icon="@mipmap/ic_launcher"
--            android:roundIcon="@mipmap/ic_launcher_round"
--            android:launchMode="singleTask"
--            android:noHistory="false"
--            android:configChanges="orientation|screenLayout|screenSize|keyboardHidden|keyboard|uiMode|density"
--            android:exported="true">
--            <intent-filter>
--                <action android:name="org.futo.inputmethod.latin.action.VoiceInputSwitch" />
--                <category android:name="android.intent.category.DEFAULT" />
--            </intent-filter>
--        </activity>
--
-         <activity android:name=".uix.ImportResourceActivity"
-             android:label="@string/language_settings_import_dictionary_or_model"
-             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
-@@ -177,7 +163,6 @@
+@@ -162,7 +162,6 @@
                  <category android:name="android.intent.category.DEFAULT" />
                  <category android:name="android.intent.category.BROWSABLE" />
  
@@ -31,7 +10,7 @@ index db1ed1a..21593c6 100644
                  <data android:scheme="futo-keyboard" />
              </intent-filter>
          </activity>
-@@ -220,7 +205,6 @@
+@@ -205,7 +204,6 @@
              android:grantUriPermissions="true" />
      </application>
  
@@ -40,7 +19,7 @@ index db1ed1a..21593c6 100644
          <intent>
              <action android:name="android.view.InputMethod" />
 diff --git a/java/res/values/strings-uix.xml b/java/res/values/strings-uix.xml
-index 07b4847..82cdc0b 100644
+index 3a8f38f..678e382 100644
 --- a/java/res/values/strings-uix.xml
 +++ b/java/res/values/strings-uix.xml
 @@ -50,7 +50,6 @@
@@ -85,22 +64,13 @@ index 07b4847..82cdc0b 100644
      <string name="file_kind_transformer_model">Transformer Model</string>
      <string name="file_kind_dictionary">Dictionary</string>
      <string name="file_kind_invalid_file">Invalid file</string>
-@@ -569,40 +562,8 @@
+@@ -569,31 +562,6 @@
      <string name="swipe_settings_use_old_swipe_subtitle_short">The legacy algorithm is very inaccurate and not recommended.</string>
      <string name="swipe_settings_use_old_swipe_subtitle">The legacy algorithm is very inaccurate and not recommended. If you have to use this, please tell us why at keyboard@futo.org. This option will be removed in the future.</string>
  
 -    <!-- Voice input settings menu -->
 -    <string name="voice_input_settings_title">Voice Input</string>
 -    <string name="voice_input_settings_builtin_disabled_notice">Built-in voice input is disabled!</string>
--
--    <string name="voice_input_settings_builtin_disabled_notice2">Using external engine: %s</string>
--    <string name="voice_input_settings_backend_system">External engine</string>
--    <string name="voice_input_settings_backend_system_internal">None (built-in)</string>
--    <string name="voice_input_settings_backend_system_external_warning">Note: the %s app will record your speech and may send it to online servers, it is not covered by our privacy policy.</string>
--    <string name="voice_input_settings_backend_system_confirm">Switch voice input engine to %s?</string>
--    <string name="voice_input_settings_backend_system_confirm_yes">Switch</string>
--    <string name="voice_input_settings_backend_system_confirm_no">Cancel</string>
--
 -    <string name="voice_input_settings_disable_builtin_voice_input">Disable built-in voice input</string>
 -    <string name="voice_input_settings_disable_builtin_voice_input_subtitle">Use voice input provided by external app</string>
 -    <string name="voice_input_settings_indication_sounds">Indication sounds</string>
@@ -123,124 +93,19 @@ index 07b4847..82cdc0b 100644
 -    <string name="voice_input_settings_animate_bubble_subtitle">Display a bubble that reacts to speech</string>
 -    <string name="voice_input_settings_change_models">Models</string>
 -    <string name="voice_input_settings_change_models_subtitle">To change the models, visit Languages &amp; Models menu</string>
-+
-+
  
      <!-- Prediction menu -->
      <string name="prediction_settings_title">Text Prediction</string>
-diff --git a/java/src/org/futo/inputmethod/latin/LatinIME.kt b/java/src/org/futo/inputmethod/latin/LatinIME.kt
-index 3e933a3..a236a11 100644
---- a/java/src/org/futo/inputmethod/latin/LatinIME.kt
-+++ b/java/src/org/futo/inputmethod/latin/LatinIME.kt
-@@ -940,11 +940,10 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
-         // TODO: Spell checker service
-     }
- 
--    /// Switch to voice IME or to internal one if it's no longer present.
-+    /// Switch to the shortcut (voice) IME. The built-in voice input engine is
-+    /// removed in this fork, so there is no internal fallback anymore.
-     fun trySwitchToShortcutIMEorInternal() {
--        if(!latinIMELegacy.mRichImm.switchToShortcutIme(this)) {
--            uixManager.activateInternalVoiceIME()
--        }
-+        latinIMELegacy.mRichImm.switchToShortcutIme(this)
-     }
- 
-     override val foldState: FoldingOptions
-diff --git a/java/src/org/futo/inputmethod/latin/RichInputMethodManager.java b/java/src/org/futo/inputmethod/latin/RichInputMethodManager.java
-index c0dacd6..db3e232 100644
---- a/java/src/org/futo/inputmethod/latin/RichInputMethodManager.java
-+++ b/java/src/org/futo/inputmethod/latin/RichInputMethodManager.java
-@@ -285,10 +285,9 @@ public class RichInputMethodManager {
-                             mShortcutSubtype.getLocale() + ", " + mShortcutSubtype.getMode())));
-         }
- 
--        mShortcutPackage = DataStoreHelper.getSetting(SettingsKt.getSYSTEM_VOICE_INPUT_PACKAGE());
--        if(mShortcutPackage.isEmpty()) {
--            mShortcutPackage = null;
--        }
-+        // The built-in voice input engine is removed in this fork; always use the
-+        // system's default shortcut (voice) IME instead of a user-chosen package.
-+        mShortcutPackage = null;
- 
- 
- 
-diff --git a/java/src/org/futo/inputmethod/latin/SwipeDecoderDictionary.kt b/java/src/org/futo/inputmethod/latin/SwipeDecoderDictionary.kt
-index fd19225..145a33b 100644
---- a/java/src/org/futo/inputmethod/latin/SwipeDecoderDictionary.kt
-+++ b/java/src/org/futo/inputmethod/latin/SwipeDecoderDictionary.kt
-@@ -448,7 +448,10 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
-             ?: emptyList()
- 
-         val decoder = getOrInitDecoder()
--        decoder.setContext(wordsContext)
-+        // setContext mutates native decoder state; hold the same lock as recognize()
-+        synchronized(BinaryDictionary.sTrieUsageLock) {
-+            decoder.setContext(wordsContext)
-+        }
-         appliedTrieWeights = trieWeights
- 
-         val isMultiSwipe = (left.size + right.size) > 1
-@@ -474,7 +477,11 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
-         }
- 
-         // basically update it at end of swiping
--        if(useHighBeam) appliedScoring.value = decoder.scoring
-+        if(useHighBeam) {
-+            synchronized(BinaryDictionary.sTrieUsageLock) {
-+                appliedScoring.value = decoder.scoring
-+            }
-+        }
- 
-         if(BuildConfig.DEBUG || System.currentTimeMillis() < debugLogUntil) {
-             Log.d("SwipeDecoderDictionary", "Beam width: ${beamWidth} (multiswipe=$isMultiSwipe useHighBeam=$useHighBeam)")
-@@ -528,16 +535,20 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
-         decoder?.let { d ->
-             pendingLayoutInfo?.let { pend ->
-                 //Log.d("SwipeDecoderDictionary", "Applying layout info: $pend")
--                d.setMode(
--                    letters=pend.layout.letters,
--                    cx=pend.layout.xs.toFloatArray(),
--                    cy=pend.layout.ys.toFloatArray(),
--                    tries=pend.tries.toLongArray(),
--                    decoderPath=getFilePath(context, pend.layout.decoder),
--                    lmModelPath=getFilePath(context, pend.layout.lm),
--                    lmVocabPath=getFilePath(context, vocabFor(pend.layout.lm))
--                )
--                appliedScoring.value = d.scoring
-+                // setMode mutates native decoder state; hold the same lock as
-+                // recognize() so a layout/dict update cannot race a swipe
-+                synchronized(BinaryDictionary.sTrieUsageLock) {
-+                    d.setMode(
-+                        letters=pend.layout.letters,
-+                        cx=pend.layout.xs.toFloatArray(),
-+                        cy=pend.layout.ys.toFloatArray(),
-+                        tries=pend.tries.toLongArray(),
-+                        decoderPath=getFilePath(context, pend.layout.decoder),
-+                        lmModelPath=getFilePath(context, pend.layout.lm),
-+                        lmVocabPath=getFilePath(context, vocabFor(pend.layout.lm))
-+                    )
-+                    appliedScoring.value = d.scoring
-+                }
-                 appliedLayoutInfo = pend.layout
-                 appliedTries = pend.tries.toLongArray()
-             }
-@@ -556,7 +567,9 @@ class SwipeDecoderDictionary(val context: Context, val locale: Locale) : Diction
- 
-     fun invalidateTries() {
-         if(appliedTries?.isEmpty() != false) return
--        decoder?.setMode(tries = emptyList<Long>().toLongArray())
-+        synchronized(BinaryDictionary.sTrieUsageLock) {
-+            decoder?.setMode(tries = emptyList<Long>().toLongArray())
-+        }
-         appliedTries = null
-     }
- }
-\ No newline at end of file
 diff --git a/java/src/org/futo/inputmethod/latin/uix/ImportResourceActivity.kt b/java/src/org/futo/inputmethod/latin/uix/ImportResourceActivity.kt
-index a65f0f7..c7e9e55 100644
+index a65f0f7..3afc768 100644
 --- a/java/src/org/futo/inputmethod/latin/uix/ImportResourceActivity.kt
 +++ b/java/src/org/futo/inputmethod/latin/uix/ImportResourceActivity.kt
+@@ -1,4 +1,4 @@
+-package org.futo.inputmethod.latin.uix
++﻿package org.futo.inputmethod.latin.uix
+ 
+ import android.content.Context
+ import android.content.res.Resources
 @@ -73,9 +73,6 @@ import org.futo.inputmethod.latin.utils.SubtypeLocaleUtils
  import org.futo.inputmethod.latin.utils.ZipFileHelper
  import org.futo.inputmethod.latin.xlm.ModelPaths
@@ -251,6 +116,24 @@ index a65f0f7..c7e9e55 100644
  import java.io.BufferedReader
  import java.io.File
  import java.io.InputStream
+@@ -138,7 +135,7 @@ fun SettingsImportScreen(
+             Text(stringResource(R.string.resource_importer_importing_cfg), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(16.dp, 8.dp))
+         } else {
+             if(metadata.isNewer) {
+-                Tip("⚠\uFE0F " + stringResource(R.string.resource_importer_warning_cfg_backup_newer_version))
++                Tip("âš \uFE0F " + stringResource(R.string.resource_importer_warning_cfg_backup_newer_version))
+             }
+             Text(stringResource(R.string.resource_importer_file_info, metadata.dateExported.toString()),
+                 modifier = Modifier.padding(16.dp, 8.dp))
+@@ -211,7 +208,7 @@ fun ImportScreen(fileKind: FileKindAndInfo, onApply: (FileKindAndInfo, InputMeth
+                     if(fileKind.locale != null) {
+                         it.filter { it.tag.lowercase() == fileKind.locale.lowercase() || it.tag.split("_")[0].lowercase() == fileKind.locale.split("_")[0].lowercase() }.let {
+                             if(it.isEmpty()) {
+-                                Tip("⚠\uFE0F " +
++                                Tip("âš \uFE0F " +
+                                     stringResource(
+                                         R.string.resource_importer_warning_language_missing,
+                                         fileKind.locale
 @@ -243,14 +240,14 @@ fun ImportScreen(fileKind: FileKindAndInfo, onApply: (FileKindAndInfo, InputMeth
  }
  
@@ -295,6 +178,15 @@ index a65f0f7..c7e9e55 100644
          FileKind.Transformer -> ".gguf"
          FileKind.Dictionary -> ".dict"
          FileKind.Invalid -> ""
+@@ -436,7 +433,7 @@ private fun detectJapaneseUserDictInner(
+                     ?: "msime"
+         }
+         tango -> {
+-            lines.firstOrNull { it.startsWith("!!対象辞書;", ignoreCase = true) }
++            lines.firstOrNull { it.startsWith("!!å¯¾è±¡è¾žæ›¸;", ignoreCase = true) }
+                 ?.substringAfter(';')
+                 ?.trim()
+                 ?: "tango"
 @@ -499,7 +496,7 @@ fun determineFileKind(inputStream: InputStream): FileKindAndInfo {
      val array = ByteArray(4)
      inputStream.read(array)
@@ -304,7 +196,7 @@ index a65f0f7..c7e9e55 100644
      val transformerMagic = 0x47475546.toUInt()
      val dictionaryMagic = 0x9bc13afe.toUInt()
      val mozcMagic = 0xef4d4f5a.toUInt()
-@@ -507,7 +504,7 @@ fun determineFileKind(inputStream: InputStream): FileKindAndInfo {
+@@ -507,13 +504,13 @@ fun determineFileKind(inputStream: InputStream): FileKindAndInfo {
      val magic = ByteBuffer.wrap(array).getInt().toUInt()
  
      return when {
@@ -313,6 +205,13 @@ index a65f0f7..c7e9e55 100644
          magic == transformerMagic -> FileKindAndInfo(FileKind.Transformer, null, null)
          magic == mozcMagic -> {
              FileKindAndInfo(
+                 FileKind.Dictionary,
+                 // TODO: Dont hardcode name? No metadata in file to tell name, but we could try hashing etc
+-                name = "日本語辞書",
++                name = "æ—¥æœ¬èªžè¾žæ›¸",
+                 locale = "ja"
+             )
+         }
 @@ -535,10 +532,6 @@ fun determineFileKind(inputStream: InputStream): FileKindAndInfo {
  }
  
@@ -338,11 +237,20 @@ index a65f0f7..c7e9e55 100644
      fun tryOpeningCustomMainDictionaryForLocale(context: Context, locale: Locale): ReadOnlyBinaryDictionary? {
          val file = runBlocking { findFileForKind(context, locale, FileKind.Dictionary) } ?: return null
  
+@@ -778,7 +764,7 @@ class ImportResourceActivity : ComponentActivity() {
+ 
+                 val errors = item.v.config?.errors ?: ""
+                 if(item.v.meta.isNewer || errors.isNotEmpty()) {
+-                    Tip("⚠\uFE0F " + stringResource(R.string.theme_settings_warning_newer_version))
++                    Tip("âš \uFE0F " + stringResource(R.string.theme_settings_warning_newer_version))
+                 }
+ 
+                 if(errors.isNotEmpty()) {
 diff --git a/java/src/org/futo/inputmethod/latin/uix/Settings.kt b/java/src/org/futo/inputmethod/latin/uix/Settings.kt
-index ddfff77..6a17980 100644
+index 4fcb9e1..6a17980 100644
 --- a/java/src/org/futo/inputmethod/latin/uix/Settings.kt
 +++ b/java/src/org/futo/inputmethod/latin/uix/Settings.kt
-@@ -369,16 +369,11 @@ val THEME_KEY = SettingsKey(
+@@ -369,8 +369,8 @@ val THEME_KEY = SettingsKey(
      default = ""
  )
  
@@ -353,142 +261,54 @@ index ddfff77..6a17980 100644
      default = true
  )
  
--val SYSTEM_VOICE_INPUT_PACKAGE = SettingsKey(
--    key = stringPreferencesKey("systemVoiceInputPackage"),
--    default = ""
--)
--
- val USE_TRANSFORMER_FINETUNING = SettingsKey(
-     key = booleanPreferencesKey("useTransformerFinetuning2"),
-     default = false
 diff --git a/java/src/org/futo/inputmethod/latin/uix/UixManager.kt b/java/src/org/futo/inputmethod/latin/uix/UixManager.kt
-index de6899c..4843257 100644
+index f1b0859..6a3dc4e 100644
 --- a/java/src/org/futo/inputmethod/latin/uix/UixManager.kt
 +++ b/java/src/org/futo/inputmethod/latin/uix/UixManager.kt
-@@ -6,6 +6,8 @@ import android.content.Intent
- import android.content.res.Configuration
- import android.graphics.Rect
- import android.graphics.Typeface
-+import android.media.AudioFocusRequest
-+import android.media.AudioManager
- import android.net.Uri
- import android.os.Build
- import android.os.Bundle
-@@ -119,6 +121,7 @@ import org.futo.inputmethod.latin.LanguageSwitcherDialog
- import org.futo.inputmethod.latin.LatinIME
- import org.futo.inputmethod.latin.R
- import org.futo.inputmethod.latin.RichInputMethodManager
-+import org.futo.inputmethod.latin.uix.utils.SoundPlayer
- import org.futo.inputmethod.latin.SuggestedWords
- import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
- import org.futo.inputmethod.latin.SupportsNavbarExtension
-@@ -396,6 +399,44 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
+@@ -1,4 +1,4 @@
+-package org.futo.inputmethod.latin.uix
++﻿package org.futo.inputmethod.latin.uix
+ 
+ import android.content.ClipDescription
+ import android.content.Context
+@@ -761,7 +761,7 @@ class UixManager(private val latinIME: LatinIME) {
+ 
+             override fun onDismiss(context: Context, auto: Boolean) {
+                 // Manual dismiss (the stop button) stops the recognizer and keeps
+-                // the notice up (shows "Transcribing…" until results arrive and
++                // the notice up (shows "Transcribingâ€¦" until results arrive and
+                 // finish() hides it). Auto-dismiss only hides the notice.
+                 if (!auto) {
+                     onStop()
+@@ -829,12 +829,13 @@ class UixManager(private val latinIME: LatinIME) {
+ 
+     val isMainKeyboardHidden get() = mainKeyboardHidden.value
+ 
+-    private fun onActionActivatedInternal(rawAction: Action) {
++    private fun onActionActivatedInternal(rawAction: Action, skipOverride: Boolean = false) {
+         resizers.hideResizer()
+ 
+-        val action = runBlocking {
++        val action = if(skipOverride)
++            rawAction
++        else
+             ActionRegistry.getActionOverride(latinIME, rawAction)
+-        }
+ 
+         if (action.windowImpl != null) {
+             enterActionWindowView(action)
+@@ -846,10 +847,7 @@ class UixManager(private val latinIME: LatinIME) {
      }
  
-     private var systemSpeechRecognizer: SpeechRecognizer? = null
-+    private var soundPlayer: SoundPlayer? = null
-+    private var audioFocusRequest: AudioFocusRequest? = null
-+
-+    private fun playVoiceSound(start: Boolean) {
-+        if (!getContext().getSetting(ENABLE_SOUND)) return
-+        if (soundPlayer == null) soundPlayer = SoundPlayer(getContext())
-+        if (start) soundPlayer!!.playStartSound() else soundPlayer!!.playCancelSound()
-+    }
-+
-+    // While speech recording is active, hold transient exclusive audio focus so
-+    // any ongoing playback (music, videos) pauses; releasing the focus when
-+    // recording stops lets playback resume.
-+    private fun focusAudioForRecording() {
-+        releaseAudioFocus()
-+        try {
-+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-+                val audioManager = getContext().getSystemService(Context.AUDIO_SERVICE) as AudioManager
-+                audioFocusRequest =
-+                    AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
-+                        .build()
-+                audioManager.requestAudioFocus(audioFocusRequest!!)
-+            }
-+        } catch (e: Exception) {
-+            Log.w("SystemVoiceInput", "Failed to request audio focus", e)
-+        }
-+    }
-+
-+    private fun releaseAudioFocus() {
-+        try {
-+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-+                val audioManager = getContext().getSystemService(Context.AUDIO_SERVICE) as AudioManager
-+                audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-+            }
-+        } catch (e: Exception) {
-+            Log.w("SystemVoiceInput", "Failed to release audio focus", e)
-+        }
-+        audioFocusRequest = null
-+    }
- 
-     override fun triggerSystemVoiceInput() {
-         val context = getContext()
-@@ -456,6 +497,7 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
-                     systemSpeechRecognizer = null
-                 }
-                 recognizer.destroy()
-+                releaseAudioFocus()
-                 uixManager.hideSystemVoiceInputNotice()
-             }
- 
-@@ -500,6 +542,7 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
-                     else -> "unknown"
-                 }
-                 Log.e("SystemVoiceInput", "onError: $error ($name)")
-+                playVoiceSound(start = false)
-                 inputTransaction.cancel()
-                 getLifecycleScope().launch(Dispatchers.Main) {
-                     Toast.makeText(context, "Speech recognition error $error: $name", Toast.LENGTH_LONG).show()
-@@ -507,12 +550,19 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
-                 finish()
-             }
- 
--            override fun onReadyForSpeech(params: Bundle) { Log.i("SystemVoiceInput", "onReadyForSpeech") }
-+            override fun onReadyForSpeech(params: Bundle) {
-+                Log.i("SystemVoiceInput", "onReadyForSpeech")
-+                playVoiceSound(start = true)
-+            }
-             override fun onBeginningOfSpeech() { Log.i("SystemVoiceInput", "onBeginningOfSpeech") }
-             override fun onRmsChanged(rmsdB: Float) {}
-             override fun onBufferReceived(buffer: ByteArray) {}
-             override fun onEndOfSpeech() {
-                 Log.i("SystemVoiceInput", "onEndOfSpeech")
-+                // VAD (or the recognition service) ended the recording on its own;
-+                // release audio focus now so playback resumes during transcribing
-+                playVoiceSound(start = false)
-+                releaseAudioFocus()
-                 uixManager.setSystemVoiceInputTranscribing(true)
-             }
-             override fun onEvent(eventType: Int, params: Bundle) { Log.d("SystemVoiceInput", "onEvent: $eventType") }
-@@ -521,9 +571,12 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
-         Log.i("SystemVoiceInput", "startListening")
-         uixManager.showSystemVoiceInputNotice(onStop = {
-             Log.i("SystemVoiceInput", "stop requested")
-+            playVoiceSound(start = false)
-+            releaseAudioFocus()
-             uixManager.setSystemVoiceInputTranscribing(true)
-             recognizer.stopListening()
-         })
-+        focusAudioForRecording()
-         recognizer.startListening(recognizerIntent)
-     }
- 
-@@ -850,11 +903,6 @@ class UixManager(private val latinIME: LatinIME) {
-         }
-     }
- 
--    /// public function to skip action override for voice input
--    fun activateInternalVoiceIME() {
--        onActionActivatedInternal(org.futo.inputmethod.latin.uix.actions.VoiceInputAction, skipOverride = true)
--    }
--
      private fun onActionAltActivatedInternal(rawAction: Action) {
-         val action = ActionRegistry.getActionOverride(latinIME, rawAction)
+-        val action = runBlocking {
+-            ActionRegistry.getActionOverride(latinIME, rawAction)
+-        }
+-
++        val action = ActionRegistry.getActionOverride(latinIME, rawAction)
          action.altPressImpl?.invoke(keyboardManagerForAction, persistentStates[action])
+     }
+ 
 diff --git a/java/src/org/futo/inputmethod/latin/uix/VoiceInputSettingKeys.kt b/java/src/org/futo/inputmethod/latin/uix/VoiceInputSettingKeys.kt
 deleted file mode 100644
 index ef230ee..0000000
@@ -572,7 +392,7 @@ index ef230ee..0000000
 -)
 \ No newline at end of file
 diff --git a/java/src/org/futo/inputmethod/latin/uix/actions/Registry.kt b/java/src/org/futo/inputmethod/latin/uix/actions/Registry.kt
-index 75f2f97..56be0a3 100644
+index 8130eae..537ac69 100644
 --- a/java/src/org/futo/inputmethod/latin/uix/actions/Registry.kt
 +++ b/java/src/org/futo/inputmethod/latin/uix/actions/Registry.kt
 @@ -12,10 +12,8 @@ import org.futo.inputmethod.latin.settings.Settings
@@ -586,10 +406,11 @@ index 75f2f97..56be0a3 100644
  import org.futo.inputmethod.latin.uix.setSettingBlocking
  
  // Note: indices must stay stable
-@@ -69,16 +67,9 @@ private fun List<Action>.verifyNamesAreUnique(): List<Action> {
+@@ -68,20 +66,15 @@ private fun List<Action>.verifyNamesAreUnique(): List<Action> {
+ }
  
  object ActionRegistry {
-     fun getActionOverride(context: Context, action: Action): Action {
+-    suspend fun getActionOverride(context: Context, action: Action): Action {
 -        return if(action == VoiceInputAction || action == SystemVoiceInputAction) {
 -            val useSystemVoiceInput = context.getSetting(USE_SYSTEM_VOICE_INPUT)
 -            if(useSystemVoiceInput) {
@@ -600,17 +421,30 @@ index 75f2f97..56be0a3 100644
 -        } else {
 -            action
 -        }
++    fun getActionOverride(context: Context, action: Action): Action {
++
 +        // The built-in voice input engine is removed in this fork; both voice
 +        // input actions trigger the system speech recognizer directly.
 +        return action
      }
  
      fun parseAction(actionString: String): Int {
++
+         val action = if(actionString.startsWith(KeyboardCodesSet.ACTION_CODE_PREFIX)) {
+             actionString.substring(KeyboardCodesSet.ACTION_CODE_PREFIX.length)
+         } else {
+@@ -305,4 +298,4 @@ fun Context.updateSettingsWithNewActions(newActions: Map<ActionCategory, List<Ac
+ 
+     setSettingBlocking(PinnedActions.key, (map[ActionCategory.PinnedKey] ?: listOf()).serializeActionListToString())
+     setSettingBlocking(FavoriteActions.key, (map[ActionCategory.Favorites] ?: listOf()).serializeActionListToString())
+-}
+\ No newline at end of file
++}
 diff --git a/java/src/org/futo/inputmethod/latin/uix/actions/VoiceInputAction.kt b/java/src/org/futo/inputmethod/latin/uix/actions/VoiceInputAction.kt
-index b518539..d33a9ed 100644
+index 2ad5897..d33a9ed 100644
 --- a/java/src/org/futo/inputmethod/latin/uix/actions/VoiceInputAction.kt
 +++ b/java/src/org/futo/inputmethod/latin/uix/actions/VoiceInputAction.kt
-@@ -1,66 +1,11 @@
+@@ -1,65 +1,11 @@
  package org.futo.inputmethod.latin.uix.actions
  
 -import android.content.Intent
@@ -637,7 +471,6 @@ index b518539..d33a9ed 100644
 -import kotlinx.coroutines.launch
 -import kotlinx.coroutines.runBlocking
 -import kotlinx.coroutines.yield
--import org.futo.inputmethod.latin.ATLCompat
  import org.futo.inputmethod.latin.R
 -import org.futo.inputmethod.latin.uix.ANIMATE_BUBBLE
 -import org.futo.inputmethod.latin.uix.AUDIO_FOCUS
@@ -681,7 +514,7 @@ index b518539..d33a9ed 100644
  
  val SystemVoiceInputAction = Action(
      icon = R.drawable.mic_fill,
-@@ -73,252 +18,13 @@ val SystemVoiceInputAction = Action(
+@@ -72,252 +18,13 @@ val SystemVoiceInputAction = Action(
      shownInEditor = false
  )
  
@@ -712,7 +545,7 @@ index b518539..d33a9ed 100644
 -
 -class VoiceInputPersistentState(val manager: KeyboardManagerForAction) : PersistentActionState {
 -    val modelManager = ModelManager(manager.getContext())
--    val soundPlayer: SoundPlayer? = if(ATLCompat.IsATL) null else SoundPlayer(manager.getContext())
+-    val soundPlayer = SoundPlayer(manager.getContext())
 -    val userDictionaryObserver = UserDictionaryObserver(manager.getContext())
 -
 -    override suspend fun cleanUp() {
@@ -854,7 +687,7 @@ index b518539..d33a9ed 100644
 -    override fun cancelled() {
 -        if (!wasFinished) {
 -            if (shouldPlaySounds && !cancelPlayed) {
--                state.soundPlayer?.playCancelSound()
+-                state.soundPlayer.playCancelSound()
 -                cancelPlayed = true
 -            }
 -            inputTransaction.cancel()
@@ -863,7 +696,7 @@ index b518539..d33a9ed 100644
 -
 -    override fun recordingStarted(device: MicrophoneDeviceState) {
 -        if (shouldPlaySounds) {
--            state.soundPlayer?.playStartSound()
+-            state.soundPlayer.playStartSound()
 -        }
 -
 -        // Only set the setting if bluetooth is available, else it would reset the setting
@@ -971,174 +804,11 @@ index 1352027..6f7f0a7 100644
 -}
 \ No newline at end of file
 +}
-diff --git a/java/src/org/futo/inputmethod/latin/uix/settings/VoiceInputSwitchActivity.kt b/java/src/org/futo/inputmethod/latin/uix/settings/VoiceInputSwitchActivity.kt
-deleted file mode 100644
-index 5806987..0000000
---- a/java/src/org/futo/inputmethod/latin/uix/settings/VoiceInputSwitchActivity.kt
-+++ /dev/null
-@@ -1,131 +0,0 @@
--package org.futo.inputmethod.latin.uix.settings
--
--import android.os.Bundle
--import android.util.Log
--import androidx.activity.ComponentActivity
--import androidx.activity.compose.setContent
--import androidx.compose.foundation.layout.Arrangement
--import androidx.compose.foundation.layout.Box
--import androidx.compose.foundation.layout.Column
--import androidx.compose.foundation.layout.Row
--import androidx.compose.foundation.layout.fillMaxSize
--import androidx.compose.foundation.layout.height
--import androidx.compose.foundation.layout.padding
--import androidx.compose.foundation.layout.width
--import androidx.compose.foundation.shape.RoundedCornerShape
--import androidx.compose.material3.Surface
--import androidx.compose.material3.Text
--import androidx.compose.material3.TextButton
--import androidx.compose.runtime.mutableStateOf
--import androidx.compose.ui.Alignment
--import androidx.compose.ui.Modifier
--import androidx.compose.ui.res.stringResource
--import androidx.compose.ui.unit.dp
--import kotlinx.coroutines.runBlocking
--import org.futo.inputmethod.latin.R
--import org.futo.inputmethod.latin.uix.SYSTEM_VOICE_INPUT_PACKAGE
--import org.futo.inputmethod.latin.uix.USE_SYSTEM_VOICE_INPUT
--import org.futo.inputmethod.latin.uix.getSetting
--import org.futo.inputmethod.latin.uix.setSetting
--import org.futo.inputmethod.latin.uix.theme.UixThemeAuto
--
--class VoiceInputSwitchActivity : ComponentActivity() {
--    private var targetPackage: String? = null
--    private val label = mutableStateOf("?")
--
--    private fun switch() {
--        runBlocking {
--            setSetting(SYSTEM_VOICE_INPUT_PACKAGE, targetPackage!!)
--            setSetting(USE_SYSTEM_VOICE_INPUT, true)
--        }
--    }
--
--    private fun updateContent() {
--        setContent {
--            DataStoreCacheProvider {
--                UixThemeAuto {
--                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
--                        Surface(Modifier.width(380.dp).height(240.dp).padding(8.dp), shape = RoundedCornerShape(16.dp)) {
--                            Column(Modifier.padding(8.dp)) {
--                                Text(stringResource(R.string.voice_input_settings_backend_system_confirm, label.value))
--
--                                Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
--                                    TextButton(onClick = {
--                                        setResult(RESULT_CANCELED)
--                                        finish()
--                                    }) {
--                                        Text(stringResource(R.string.voice_input_settings_backend_system_confirm_no))
--                                    }
--
--                                    TextButton(onClick = {
--                                        switch()
--                                        setResult(65)
--                                        finish()
--                                    }) {
--                                        Text(stringResource(R.string.voice_input_settings_backend_system_confirm_yes))
--                                    }
--                                }
--                            }
--                        }
--                    }
--                }
--            }
--        }
--    }
--
--    override fun onCreate(savedInstanceState: Bundle?) {
--        super.onCreate(savedInstanceState)
--
--        val targetPackage = intent.getStringExtra("targetPackage")
--        this.targetPackage = targetPackage
--
--        if(targetPackage == null) {
--            Log.e("VoiceInputSwitchActivity", "Called without a targetPackage.")
--            finish()
--            return
--        }
--
--        val mode = intent.getStringExtra("mode")
--        when(mode) {
--            "popup" -> {
--                label.value = try {
--                    packageManager.getPackageInfo(targetPackage, 0)?.let {
--                        packageManager.getApplicationLabel(it.applicationInfo!!)
--                    }!!.toString()
--                }catch(e: Exception) {
--                    e.printStackTrace()
--                    setResult(RESULT_CANCELED)
--                    finish()
--                    return
--                }
--
--                updateContent()
--            }
--            "switch" -> {
--                if(targetPackage.startsWith("org.futo.")) {
--                    switch()
--                    setResult(66)
--                    finish()
--                } else {
--                    setResult(RESULT_CANCELED)
--                    finish()
--                }
--            }
--            "check" -> {
--                val current = getSetting(SYSTEM_VOICE_INPUT_PACKAGE)
--                if(current == targetPackage) {
--                    setResult(67)
--                    finish()
--                } else {
--                    setResult(68)
--                    finish()
--                }
--            }
--            else -> {
--                setResult(RESULT_CANCELED)
--                finish()
--            }
--        }
--
--    }
--}
 diff --git a/java/src/org/futo/inputmethod/latin/uix/settings/pages/DevSettings.kt b/java/src/org/futo/inputmethod/latin/uix/settings/pages/DevSettings.kt
-index c2af538..29ff657 100644
+index 6859bca..80788a4 100644
 --- a/java/src/org/futo/inputmethod/latin/uix/settings/pages/DevSettings.kt
 +++ b/java/src/org/futo/inputmethod/latin/uix/settings/pages/DevSettings.kt
-@@ -70,7 +70,6 @@ import org.futo.inputmethod.latin.uix.settings.ScrollableList
- import org.futo.inputmethod.latin.uix.settings.SettingToggleDataStore
- import org.futo.inputmethod.latin.uix.settings.SettingToggleRaw
- import org.futo.inputmethod.latin.uix.settings.SettingsMenus
--import org.futo.inputmethod.latin.uix.settings.VoiceInputSwitchActivity
- import org.futo.inputmethod.latin.uix.settings.useDataStore
- import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
- import org.futo.inputmethod.latin.uix.theme.TonalPalette
-@@ -373,17 +372,6 @@ fun DeveloperScreen(navController: NavHostController = rememberNavController())
- 
-         ScreenTitle(title = "Here be dragons")
-         val context = LocalContext.current
--        NavigationItem(
--            title = "Show voice input switcher",
--            style = NavigationItemStyle.MiscNoArrow,
--            navigate = {
--                val intent = Intent(context, VoiceInputSwitchActivity::class.java)
--                intent.putExtra("targetPackage", context.packageName)
--                intent.putExtra("mode", "popup")
--                context.startActivity(intent)
--            }
--        )
--
-         NavigationItem(
-             title = "Copy settings menu layout to clipboard",
-             style = NavigationItemStyle.Misc,
-@@ -449,4 +437,4 @@ fun DeveloperScreen(navController: NavHostController = rememberNavController())
+@@ -401,4 +401,4 @@ fun DeveloperScreen(navController: NavHostController = rememberNavController())
  
          }
      }
@@ -1146,7 +816,7 @@ index c2af538..29ff657 100644
 \ No newline at end of file
 +}
 diff --git a/java/src/org/futo/inputmethod/latin/uix/settings/pages/Home.kt b/java/src/org/futo/inputmethod/latin/uix/settings/pages/Home.kt
-index f413ea5..99b1831 100644
+index 043e352..3f19c76 100644
 --- a/java/src/org/futo/inputmethod/latin/uix/settings/pages/Home.kt
 +++ b/java/src/org/futo/inputmethod/latin/uix/settings/pages/Home.kt
 @@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment.Companion.CenterVertically
@@ -1157,18 +827,20 @@ index f413ea5..99b1831 100644
  import androidx.compose.ui.res.stringResource
  import androidx.compose.ui.text.style.TextAlign
  import androidx.compose.ui.tooling.preview.Preview
-@@ -32,10 +31,7 @@ import androidx.navigation.compose.rememberNavController
- import org.futo.inputmethod.latin.ATLCompat
+@@ -31,12 +30,8 @@ import androidx.navigation.NavHostController
+ import androidx.navigation.compose.rememberNavController
  import org.futo.inputmethod.latin.BuildConfig
  import org.futo.inputmethod.latin.R
 -import org.futo.inputmethod.latin.uix.LocalNavController
--import org.futo.inputmethod.latin.uix.SYSTEM_VOICE_INPUT_PACKAGE
  import org.futo.inputmethod.latin.uix.TextEditPopupActivity
 -import org.futo.inputmethod.latin.uix.USE_SYSTEM_VOICE_INPUT
- import org.futo.inputmethod.latin.uix.settings.NavigationItem
+-import org.futo.inputmethod.latin.uix.settings.NavigationItem
  import org.futo.inputmethod.latin.uix.settings.NavigationItemStyle
- import org.futo.inputmethod.latin.uix.settings.UserSetting
-@@ -103,25 +99,6 @@ val HomeScreenLite = UserSettingsMenu(
+-import org.futo.inputmethod.latin.uix.settings.UserSetting
+ import org.futo.inputmethod.latin.uix.settings.UserSettingsMenu
+ import org.futo.inputmethod.latin.uix.settings.render
+ import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
+@@ -83,21 +78,6 @@ val HomeScreenLite = UserSettingsMenu(
              icon = R.drawable.text_prediction
          ),
  
@@ -1176,15 +848,11 @@ index f413ea5..99b1831 100644
 -            name = R.string.voice_input_settings_title
 -        ) {
 -            val navController = LocalNavController.current
--            val useExternal = useDataStoreValue(USE_SYSTEM_VOICE_INPUT)
--            val externalPkg = useDataStoreValue(SYSTEM_VOICE_INPUT_PACKAGE)
--            val name = usePackageReadableName(externalPkg)
--
 -            NavigationItem(
 -                title = stringResource(R.string.voice_input_settings_title),
 -                style = NavigationItemStyle.HomePrimary,
--                subtitle = if(useExternal && name != null) {
--                    stringResource(R.string.voice_input_settings_builtin_disabled_notice2, name)
+-                subtitle = if(useDataStoreValue(USE_SYSTEM_VOICE_INPUT)) {
+-                    stringResource(R.string.voice_input_settings_builtin_disabled_notice)
 -                } else { null },
 -                navigate = { navController!!.navigate(VoiceInputMenu.navPath) },
 -                icon = painterResource(R.drawable.mic_fill)
@@ -1298,19 +966,14 @@ index a8cbe20..40b0ca5 100644
              )
 diff --git a/java/src/org/futo/inputmethod/latin/uix/settings/pages/VoiceInput.kt b/java/src/org/futo/inputmethod/latin/uix/settings/pages/VoiceInput.kt
 deleted file mode 100644
-index 29ac803..0000000
+index 2fff8bd..0000000
 --- a/java/src/org/futo/inputmethod/latin/uix/settings/pages/VoiceInput.kt
 +++ /dev/null
-@@ -1,183 +0,0 @@
+@@ -1,100 +0,0 @@
 -package org.futo.inputmethod.latin.uix.settings.pages
 -
--import android.view.inputmethod.InputMethodManager
+-import android.content.Intent
 -import androidx.compose.runtime.Composable
--import androidx.compose.runtime.remember
--import androidx.compose.ui.platform.LocalContext
--import androidx.compose.ui.platform.LocalResources
--import androidx.compose.ui.res.stringResource
--import androidx.core.content.getSystemService
 -import org.futo.inputmethod.latin.R
 -import org.futo.inputmethod.latin.uix.ANIMATE_BUBBLE
 -import org.futo.inputmethod.latin.uix.AUDIO_FOCUS
@@ -1318,16 +981,12 @@ index 29ac803..0000000
 -import org.futo.inputmethod.latin.uix.DISALLOW_SYMBOLS
 -import org.futo.inputmethod.latin.uix.ENABLE_SOUND
 -import org.futo.inputmethod.latin.uix.PREFER_BLUETOOTH
--import org.futo.inputmethod.latin.uix.SYSTEM_VOICE_INPUT_PACKAGE
 -import org.futo.inputmethod.latin.uix.USE_PERSONAL_DICT
 -import org.futo.inputmethod.latin.uix.USE_SYSTEM_VOICE_INPUT
 -import org.futo.inputmethod.latin.uix.USE_VAD_AUTOSTOP
--import org.futo.inputmethod.latin.uix.settings.DropDownPickerSettingItem
+-import org.futo.inputmethod.latin.uix.VERBOSE_PROGRESS
 -import org.futo.inputmethod.latin.uix.settings.NavigationItemStyle
--import org.futo.inputmethod.latin.uix.settings.Tip
--import org.futo.inputmethod.latin.uix.settings.UserSetting
 -import org.futo.inputmethod.latin.uix.settings.UserSettingsMenu
--import org.futo.inputmethod.latin.uix.settings.useDataStore
 -import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 -import org.futo.inputmethod.latin.uix.settings.userSettingNavigationItem
 -import org.futo.inputmethod.latin.uix.settings.userSettingToggleDataStore
@@ -1336,89 +995,15 @@ index 29ac803..0000000
 -    useDataStoreValue(USE_SYSTEM_VOICE_INPUT) == false
 -}
 -
--private data class VoiceIMEInfo(
--    val builtin: Boolean,
--    val name: String,
--    val packageName: String,
--)
--
--@Composable
--fun usePackageReadableName(pkg: String): String? {
--    val context = LocalContext.current
--    return remember(pkg) {
--        try {
--            context.packageManager.getPackageInfo(pkg, 0)
--        } catch(e: Exception) {
--            null
--        }?.applicationInfo?.let {
--            context.packageManager.getApplicationLabel(it).toString()
--        }
--    }
--}
--
 -val VoiceInputMenu = UserSettingsMenu(
 -    title = R.string.voice_input_settings_title,
 -    navPath = "voiceInput", registerNavPath = true,
 -    settings = listOf(
--        UserSetting(
--            name = R.string.voice_input_settings_backend_system,
--            searchTagList = listOf(
--                R.string.voice_input_settings_disable_builtin_voice_input,
--                R.string.voice_input_settings_disable_builtin_voice_input_subtitle
--            )
--        ) {
--            val useExternal = useDataStore(USE_SYSTEM_VOICE_INPUT)
--            val externalPkg = useDataStore(SYSTEM_VOICE_INPUT_PACKAGE)
--
--            val context = LocalContext.current
--            val res = LocalResources.current
--            val options = remember(externalPkg.value) {
--                val imm = context.getSystemService<InputMethodManager>()!!
--                buildList {
--                    add(VoiceIMEInfo(true, "", ""))
--                    addAll(imm.enabledInputMethodList.filter { im ->
--                        im.packageName == externalPkg.value ||
--                            (0 until im.subtypeCount).map { im.getSubtypeAt(it) }
--                                .any { it.mode.lowercase() == "voice" }
--                    }.map {
--                        VoiceIMEInfo(false, it.loadLabel(context.packageManager)?.toString() ?: it.packageName, it.packageName)
--                    })
--                }
--            }
--
--            val currOption = remember(externalPkg.value) {
--                if(externalPkg.value == "") options[0] else
--                options.find { it.packageName == externalPkg.value }
--            }
--
--
--            DropDownPickerSettingItem(
--                stringResource(R.string.voice_input_settings_backend_system),
--                options,
--                currOption,
--                {
--                    useExternal.setValue(!it.builtin)
--                    externalPkg.setValue(it.packageName ?: "")
--                },
--                {
--                    if(it.builtin) res.getString(R.string.voice_input_settings_backend_system_internal)
--                    else it.name
--                }
--            )
--
--            if(useExternal.value && externalPkg.value.isNotEmpty()) {
--                val privacyWhitelist = listOf(
--                    "org.futo.voiceinput",
--                    "org.futo.voiceinput.dev",
--                    "dev.notune.transcribe",
--                    "dev.soupslurpr.transcribro"
--                )
--
--                if(!privacyWhitelist.contains(externalPkg.value))
--                    Tip(stringResource(R.string.voice_input_settings_backend_system_external_warning,
--                        currOption?.name ?: externalPkg.value))
--            }
--        },
+-        userSettingToggleDataStore(
+-            title = R.string.voice_input_settings_disable_builtin_voice_input,
+-            subtitle = R.string.voice_input_settings_disable_builtin_voice_input_subtitle,
+-            setting = USE_SYSTEM_VOICE_INPUT
+-        ),
 -
 -        //if(!systemVoiceInput.value) {
 -        userSettingToggleDataStore(

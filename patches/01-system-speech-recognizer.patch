@@ -1,5 +1,5 @@
 diff --git a/java/res/values/strings-uix.xml b/java/res/values/strings-uix.xml
-index a515d65..07b4847 100644
+index d69782d..3a8f38f 100644
 --- a/java/res/values/strings-uix.xml
 +++ b/java/res/values/strings-uix.xml
 @@ -48,6 +48,8 @@
@@ -12,7 +12,7 @@ index a515d65..07b4847 100644
      <string name="action_voice_input_open_settings_button_to_grant_microphone_permission">Please go to Permissions, and enable Microphone permission to use voice input</string>
  
 diff --git a/java/src/org/futo/inputmethod/latin/uix/Settings.kt b/java/src/org/futo/inputmethod/latin/uix/Settings.kt
-index a3061d7..ddfff77 100644
+index a775644..4fcb9e1 100644
 --- a/java/src/org/futo/inputmethod/latin/uix/Settings.kt
 +++ b/java/src/org/futo/inputmethod/latin/uix/Settings.kt
 @@ -371,7 +371,7 @@ val THEME_KEY = SettingsKey(
@@ -23,9 +23,9 @@ index a3061d7..ddfff77 100644
 +    default = true
  )
  
- val SYSTEM_VOICE_INPUT_PACKAGE = SettingsKey(
+ val USE_TRANSFORMER_FINETUNING = SettingsKey(
 diff --git a/java/src/org/futo/inputmethod/latin/uix/UixManager.kt b/java/src/org/futo/inputmethod/latin/uix/UixManager.kt
-index f1c0040..de6899c 100644
+index 6191a1e..f1b0859 100644
 --- a/java/src/org/futo/inputmethod/latin/uix/UixManager.kt
 +++ b/java/src/org/futo/inputmethod/latin/uix/UixManager.kt
 @@ -8,8 +8,12 @@ import android.graphics.Rect
@@ -41,7 +41,7 @@ index f1c0040..de6899c 100644
  import android.util.Log
  import android.view.KeyEvent
  import android.view.View
-@@ -391,13 +395,136 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
+@@ -390,13 +394,136 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
          uixManager.toggleExpandAction(to)
      }
  
@@ -183,7 +183,7 @@ index f1c0040..de6899c 100644
      }
  
      override fun getThemeProvider(): DynamicThemeProvider {
-@@ -613,6 +740,60 @@ class UixManager(private val latinIME: LatinIME) {
+@@ -612,6 +739,60 @@ class UixManager(private val latinIME: LatinIME) {
      private var numSuggestionsSinceNotice = 0
      private var currentNotice: MutableState<ImportantNotice?> = mutableStateOf(null)
  
