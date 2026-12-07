@@ -61,6 +61,10 @@ jobs:
           git clone --recursive --branch "${{ steps.tag.outputs.name }}" \
             https://github.com/futo-org/android-keyboard.git origin
           cd origin
+          # The fork deletes the voiceinput-shared module (patch 04), including the
+          # ml submodule gitlink. Empty its workdir first so the deletion applies
+          # cleanly instead of warning "unable to rmdir ... Directory not empty".
+          git submodule deinit -f voiceinput-shared/src/main/ml
           echo "code=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Apply fork patch(es)
